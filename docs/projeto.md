@@ -11,7 +11,7 @@ Em resumo, a ideia é controlar receitas e despesas.
 
 ## V1
 
-- Entrar com a conta Microsoft.
+- Entrar com a conta Google ou Microsoft.
 - Área pessoal: o usuário lança receitas e despesas (valor, data, categoria, descrição), e só você vê.
 - Grupos: uma pessoal cria o grupo e convida outras; os membros veem e lançam no grupo.
 - Saldo do mês: receitas menos despesas, na área pessoal e em cada grupo.
@@ -25,11 +25,13 @@ Em resumo, a ideia é controlar receitas e despesas.
 
 ## Regras de negócio
 
-- O usuário deverá logar com sua conta da Microsoft;
+- O usuário deverá logar com sua conta Google ou Microsoft;
 - Será concedido automaticamente privilégios de admin do grupo
 - Só o admin convida e remove pessoas do grupo.
 - Cada usuário mesmo estando em um grupo poderá ter um controle de contas privado;
 - Cada usuário, além do nome terá o seu id que deve ser tratado como PK;
-- O Convite para o Grupo deve ser feito através do ID;
+- O convite para o grupo é feito por um link com prazo de validade, gerado pelo admin; quem abrir o link, já logado, entra no grupo;
+- Só quem lançou pode editar ou apagar o lançamento, inclusive dentro do grupo;
+- As categorias são fixas (por enquanto): Moradia, Reforma, Transporte, Saúde, Lazer, Salário;
 - Quando uma das pessoas sair do grupo, o histórico de movimentações efetuados pelos usuários removidos deverá permanecer ainda contendo o nome.
 - O nome do usuário que não está mais no grupo deve ser destacado por um tom de cor diferente;
