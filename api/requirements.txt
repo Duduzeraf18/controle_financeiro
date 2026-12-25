@@ -1,2 +1,5 @@
 fastapi[standard]==0.168.3
 pytest==9.2.0
+SQLAlchemy==2.1.10
+psycopg[binary]==3.3.11
+alembic==1.20.1
