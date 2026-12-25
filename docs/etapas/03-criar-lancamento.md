@@ -49,8 +49,8 @@ def criar_lancamento(entrada: LancamentoEntrada, sessao: Sessao, usuario: Usuari
 - A data precisa existir (30 de fevereiro é recusado).
 - A descrição é opcional, com até 200 caracteres.
 - A categoria precisa combinar com o tipo:
-  - Receita: Salário
-  - Despesa: Moradia, Reforma, Transporte, Saúde, Lazer
+  - Receita: Salário, Vale alimentação, Décimo Terceiro, Bonificação, Outros
+  - Despesa: Moradia, Reforma, Transporte, Gasolina, Manutenção da Moto, Manutenção do Carro, Internet, Água, Luz, Comida, Saúde, Lazer
 
 Para criar uma categoria, mude dois lugares no `lancamentos.py`: a lista `Categoria` e o `CATEGORIAS_POR_TIPO`.
 

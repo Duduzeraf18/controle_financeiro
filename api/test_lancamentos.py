@@ -1,6 +1,6 @@
 import pytest
 
-from lancamentos import Lancamento
+from lancamentos import CATEGORIAS_POR_TIPO, Categoria, Lancamento
 
 ALUGUEL = {
     "tipo": "despesa",
@@ -68,3 +68,14 @@ def test_dados_validos_sao_aceitos(cliente, entrar_como, ana, mudanca):
 def test_dados_invalidos_sao_recusados(cliente, entrar_como, ana, mudanca):
     entrar_como(ana)
     assert cliente.post("/lancamentos", json={**ALUGUEL, **mudanca}).status_code == 422
+
+
+# Avisa se alguém criar uma categoria e esquecer de ligá-la a um tipo
+@pytest.mark.parametrize("categoria", list(Categoria))
+def test_toda_categoria_pode_ser_lancada(cliente, entrar_como, ana, categoria):
+    entrar_como(ana)
+    tipos = [tipo for tipo, lista in CATEGORIAS_POR_TIPO.items() if categoria in lista]
+    assert tipos, f"{categoria} não está em CATEGORIAS_POR_TIPO"
+    for tipo in tipos:
+        dados = {**ALUGUEL, "tipo": tipo, "categoria": categoria}
+        assert cliente.post("/lancamentos", json=dados).status_code == 201

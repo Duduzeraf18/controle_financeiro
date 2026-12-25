@@ -43,11 +43,24 @@ class Categoria(StrEnum):
 
 # Quais categorias valem para cada tipo
 CATEGORIAS_POR_TIPO = {
-    Tipo.RECEITA: [Categoria.SALARIO],
+    Tipo.RECEITA: [
+        Categoria.SALARIO,
+        Categoria.VALE_ALIMENTACAO,
+        Categoria.DECIMO_TERCEIRO,
+        Categoria.BONIFICACAO,
+        Categoria.OUTROS,
+    ],
     Tipo.DESPESA: [
         Categoria.MORADIA,
         Categoria.REFORMA,
         Categoria.TRANSPORTE,
+        Categoria.GASOLINA,
+        Categoria.MANUTENCAO_MOTO,
+        Categoria.MANUTENCAO_CARRO,
+        Categoria.INTERNET,
+        Categoria.AGUA,
+        Categoria.LUZ,
+        Categoria.COMIDA,
         Categoria.SAUDE,
         Categoria.LAZER,
     ],
