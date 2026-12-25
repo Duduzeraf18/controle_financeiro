@@ -15,7 +15,7 @@
 - Comandos Python sempre a partir de `api/`, com o Python do venv: `.venv/Scripts/python -m ...`. Comandos `docker compose` a partir da raiz do repositório.
 - Nomes do domínio em português (rotas, campos, funções, testes), como no `/saude` atual. Termos técnicos do SQLAlchemy ficam em inglês (`engine`, `SessionLocal`, `Base`).
 - Tipos aceitos, exatamente assim: `receita`, `despesa`.
-- Categorias aceitas, exatamente assim: `Moradia`, `Reforma`, `Transporte`, `Saúde`, `Lazer`, `Salário`. Qualquer categoria vale para qualquer tipo.
+- Categorias aceitas, exatamente assim. Receita: `Salário`. Despesa: `Moradia`, `Reforma`, `Transporte`, `Saúde`, `Lazer`. Categoria do outro tipo responde `422`.
 - O valor anda em centavos: campo `valor_centavos`, inteiro maior que zero, coluna `BigInteger`.
 - O mês vem no formato `AAAA-MM`. Sem mês, vale o mês corrente pela data do servidor.
 - Lançamento de outra pessoa ou inexistente: `404` com `{"detail": "Lançamento não encontrado"}`.
@@ -173,6 +173,7 @@ Mensagem: `feat: usuário e peça provisória de usuário atual`.
 - Produz (`lancamentos.py`):
   - `class Tipo(StrEnum)`: `RECEITA="receita"` e `DESPESA="despesa"`.
   - `class Categoria(StrEnum)`: `MORADIA="Moradia"`, `REFORMA="Reforma"`, `TRANSPORTE="Transporte"`, `SAUDE="Saúde"`, `LAZER="Lazer"` e `SALARIO="Salário"`.
+  - `CATEGORIAS_POR_TIPO: dict[Tipo, list[Categoria]]`: diz quais categorias valem para cada tipo; `LancamentoEntrada` recusa a combinação errada.
   - `class Lancamento(Base)`, tabela `lancamentos`, com as colunas:
     - `id` (int, chave primária);
     - `usuario_id` (FK `usuarios.id`, com índice);
@@ -212,9 +213,9 @@ def test_descricao_e_opcional(cliente, entrar_como, ana):
     assert resposta.status_code == 201
     assert resposta.json()["descricao"] is None
 
-def test_qualquer_categoria_vale_para_qualquer_tipo(cliente, entrar_como, ana):
+def test_receita_com_salario_e_aceita(cliente, entrar_como, ana):
     entrar_como(ana)
-    resposta = cliente.post("/lancamentos", json={**ALUGUEL, "tipo": "receita", "categoria": "Reforma"})
+    resposta = cliente.post("/lancamentos", json={**ALUGUEL, "tipo": "receita", "categoria": "Salário"})
     assert resposta.status_code == 201
 
 def test_valor_grande_e_aceito(cliente, entrar_como, ana):            # Foco 4
@@ -225,6 +226,7 @@ def test_valor_grande_e_aceito(cliente, entrar_como, ana):            # Foco 4
 @pytest.mark.parametrize("mudanca", [
     {"valor_centavos": 0}, {"valor_centavos": -100}, {"valor_centavos": 150.5},
     {"categoria": "Mercado"}, {"categoria": "Saude"}, {"tipo": "transferencia"},
+    {"tipo": "receita", "categoria": "Moradia"}, {"tipo": "despesa", "categoria": "Salário"},
     {"descricao": "x" * 201},                                         # Foco 5
 ])
 def test_dados_invalidos_sao_recusados(cliente, entrar_como, ana, mudanca):
@@ -423,7 +425,7 @@ def test_saldo_do_mes(cliente, entrar_como, ana, lancar):
 
 def test_saldo_pode_ser_negativo(cliente, entrar_como, ana, lancar):
     entrar_como(ana)
-    lancar(tipo="receita", valor_centavos=1000)
+    lancar(tipo="receita", valor_centavos=1000, categoria="Salário")
     lancar(tipo="despesa", valor_centavos=3000)
     assert cliente.get("/saldo", params={"mes": "2026-12"}).json()["saldo_centavos"] == -2000
 

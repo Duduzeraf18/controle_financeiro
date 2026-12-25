@@ -28,7 +28,7 @@ Ter o primeiro pedaço do dia a dia funcionando (lançar receitas e despesas e v
 ## Regras
 
 - Lançamento: tipo (`receita` | `despesa`), valor, data, categoria, descrição (opcional), autor.
-- Categorias fixas: Moradia, Reforma, Transporte, Saúde, Lazer, Salário. **Qualquer categoria vale para qualquer tipo.**
+- Categorias fixas, separadas por tipo (decidido em 25/12/2026). Receita: Salário. Despesa: Moradia, Reforma, Transporte, Saúde, Lazer. Categoria do outro tipo é recusada.
 - Valor guardado e trafegado em **centavos** (inteiro, maior que zero). Ex.: R$ 150,00 = `15000`.
 - Só o autor edita ou apaga. Lançamento de outra pessoa responde como **não encontrado** (404): na área pessoal, os outros nem sabem que ele existe.
 - Listagem e saldo são sempre do usuário atual, filtrados por mês (`AAAA-MM`; padrão: mês corrente).

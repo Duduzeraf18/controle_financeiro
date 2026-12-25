@@ -69,3 +69,21 @@ def entrar_como(cliente: TestClient) -> Callable[[Usuario], None]:
         app.dependency_overrides[usuario_atual] = lambda: usuario
 
     return entrar
+
+
+# lancar() cria um lançamento de exemplo; lancar(valor_centavos=500) muda só o valor
+@pytest.fixture
+def lancar(cliente: TestClient) -> Callable[..., dict]:
+    def criar(**mudancas) -> dict:
+        exemplo = {
+            "tipo": "despesa",
+            "valor_centavos": 15000,
+            "data": "2026-12-10",
+            "categoria": "Moradia",
+            "descricao": "Aluguel",
+        }
+        resposta = cliente.post("/lancamentos", json={**exemplo, **mudancas})
+        assert resposta.status_code == 201
+        return resposta.json()
+
+    return criar

@@ -1,0 +1,113 @@
+import datetime
+from enum import StrEnum
+from typing import Self
+
+from fastapi import APIRouter
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from banco import Base, Sessao
+from usuarios import UsuarioAtual
+
+# O maior número que cabe na coluna valor_centavos
+MAIOR_VALOR = 2**63 - 1
+
+
+class Tipo(StrEnum):
+    RECEITA = "receita"
+    DESPESA = "despesa"
+
+
+class Categoria(StrEnum):
+    # Receita
+    SALARIO = "Salário"
+    VALE_ALIMENTACAO = "Vale alimentação"
+    DECIMO_TERCEIRO = "Décimo Terceiro"
+    BONIFICACAO = "Bonificação"
+    OUTROS = "Outros"
+    # Despesa
+    MORADIA = "Moradia"
+    REFORMA = "Reforma"
+    TRANSPORTE = "Transporte"
+    GASOLINA = "Gasolina"
+    MANUTENCAO_MOTO = "Manutenção da Moto"
+    MANUTENCAO_CARRO = "Manutenção do Carro"
+    INTERNET = "Internet"
+    AGUA = "Água"
+    LUZ = "Luz"
+    COMIDA = "Comida"
+    SAUDE = "Saúde"
+    LAZER = "Lazer"
+
+
+# Quais categorias valem para cada tipo
+CATEGORIAS_POR_TIPO = {
+    Tipo.RECEITA: [Categoria.SALARIO],
+    Tipo.DESPESA: [
+        Categoria.MORADIA,
+        Categoria.REFORMA,
+        Categoria.TRANSPORTE,
+        Categoria.SAUDE,
+        Categoria.LAZER,
+    ],
+}
+
+
+class Lancamento(Base):
+    __tablename__ = "lancamentos"
+    # O próprio banco recusa valor zero ou negativo
+    __table_args__ = (CheckConstraint("valor_centavos > 0", name="valor_positivo"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # Quem lançou: aponta para um id da tabela usuarios
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
+    tipo: Mapped[str] = mapped_column(String(10))
+    # Em centavos, sem vírgula: R$ 150,00 = 15000
+    valor_centavos: Mapped[int] = mapped_column(BigInteger)
+    data: Mapped[datetime.date]
+    categoria: Mapped[str] = mapped_column(String(20))
+    # "| None" quer dizer que pode ficar vazia
+    descricao: Mapped[str | None] = mapped_column(String(200))
+
+
+# O que a API recebe. O que não encaixar aqui é recusado com erro 422
+class LancamentoEntrada(BaseModel):
+    tipo: Tipo
+    valor_centavos: int = Field(gt=0, le=MAIOR_VALOR)
+    data: datetime.date
+    categoria: Categoria
+    descricao: str | None = Field(default=None, max_length=200)
+
+    # Roda depois que cada campo, sozinho, já foi conferido
+    @model_validator(mode="after")
+    def categoria_combina_com_o_tipo(self) -> Self:
+        if self.categoria not in CATEGORIAS_POR_TIPO[self.tipo]:
+            raise ValueError(f"A categoria {self.categoria} não vale para {self.tipo}")
+        return self
+
+
+# O que a API devolve
+class LancamentoSaida(BaseModel):
+    # Permite montar esta resposta a partir de uma linha da tabela
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    tipo: Tipo
+    valor_centavos: int
+    data: datetime.date
+    categoria: Categoria
+    descricao: str | None
+
+
+router = APIRouter()
+
+
+@router.post("/lancamentos", status_code=201, response_model=LancamentoSaida)
+def criar_lancamento(
+    entrada: LancamentoEntrada, sessao: Sessao, usuario: UsuarioAtual
+) -> Lancamento:
+    lancamento = Lancamento(**entrada.model_dump(), usuario_id=usuario.id)
+    sessao.add(lancamento)
+    sessao.commit()
+    return lancamento
