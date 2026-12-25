@@ -1,10 +1,10 @@
 import datetime
 from enum import StrEnum
-from typing import Self
+from typing import Annotated, Self
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, String
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, String, select
 from sqlalchemy.orm import Mapped, mapped_column
 
 from banco import Base, Sessao
@@ -113,6 +113,26 @@ class LancamentoSaida(BaseModel):
     descricao: str | None
 
 
+# Mês no formato AAAA-MM, de 1000 a 2999. Fora disso, erro 422
+MesParam = Annotated[
+    str | None,
+    Query(pattern=r"^[12][0-9]{3}-(0[1-9]|1[0-2])$", description="AAAA-MM"),
+]
+
+
+# Sem mês informado, vale o mês de hoje
+def resolver_mes(mes: str | None) -> str:
+    return mes or datetime.date.today().strftime("%Y-%m")
+
+
+# "2026-12" vira (01/12/2026, 01/01/2027): do primeiro dia até antes do segundo
+def intervalo_do_mes(mes: str) -> tuple[datetime.date, datetime.date]:
+    inicio = datetime.date.fromisoformat(f"{mes}-01")
+    if inicio.month == 12:
+        return inicio, datetime.date(inicio.year + 1, 1, 1)
+    return inicio, datetime.date(inicio.year, inicio.month + 1, 1)
+
+
 router = APIRouter()
 
 
@@ -124,3 +144,17 @@ def criar_lancamento(
     sessao.add(lancamento)
     sessao.commit()
     return lancamento
+
+
+@router.get("/lancamentos", response_model=list[LancamentoSaida])
+def listar_lancamentos(
+    sessao: Sessao, usuario: UsuarioAtual, mes: MesParam = None
+) -> list[Lancamento]:
+    inicio, fim = intervalo_do_mes(resolver_mes(mes))
+    busca = (
+        select(Lancamento)
+        .where(Lancamento.usuario_id == usuario.id)
+        .where(Lancamento.data >= inicio, Lancamento.data < fim)
+        .order_by(Lancamento.data.desc(), Lancamento.id.desc())
+    )
+    return list(sessao.scalars(busca))

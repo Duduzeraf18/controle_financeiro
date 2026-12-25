@@ -1,6 +1,13 @@
+import datetime
+
 import pytest
 
-from lancamentos import CATEGORIAS_POR_TIPO, Categoria, Lancamento
+from lancamentos import (
+    CATEGORIAS_POR_TIPO,
+    Categoria,
+    Lancamento,
+    intervalo_do_mes,
+)
 
 ALUGUEL = {
     "tipo": "despesa",
@@ -79,3 +86,54 @@ def test_toda_categoria_pode_ser_lancada(cliente, entrar_como, ana, categoria):
     for tipo in tipos:
         dados = {**ALUGUEL, "tipo": tipo, "categoria": categoria}
         assert cliente.post("/lancamentos", json=dados).status_code == 201
+
+
+def test_intervalo_do_mes_vira_o_ano():
+    dezembro = (datetime.date(2026, 12, 1), datetime.date(2027, 1, 1))
+    fevereiro = (datetime.date(2026, 2, 1), datetime.date(2026, 3, 1))
+    assert intervalo_do_mes("2026-12") == dezembro
+    assert intervalo_do_mes("2026-02") == fevereiro
+
+
+def test_listar_traz_so_o_mes_pedido_do_mais_novo_ao_mais_antigo(
+    cliente, entrar_como, ana, lancar
+):
+    entrar_como(ana)
+    for dia in ["2026-11-30", "2026-12-01", "2026-12-31", "2027-01-01"]:
+        lancar(data=dia)
+    dezembro = cliente.get("/lancamentos", params={"mes": "2026-12"}).json()
+    assert [item["data"] for item in dezembro] == ["2026-12-31", "2026-12-01"]
+    janeiro = cliente.get("/lancamentos", params={"mes": "2027-01"}).json()
+    assert [item["data"] for item in janeiro] == ["2027-01-01"]
+
+
+def test_no_mesmo_dia_o_ultimo_lancado_vem_primeiro(cliente, entrar_como, ana, lancar):
+    entrar_como(ana)
+    primeiro = lancar()
+    segundo = lancar()
+    lista = cliente.get("/lancamentos", params={"mes": "2026-12"}).json()
+    assert lista == [segundo, primeiro]
+
+
+def test_listar_sem_mes_usa_o_mes_corrente(cliente, entrar_como, ana, lancar):
+    entrar_como(ana)
+    hoje = datetime.date.today()
+    de_hoje = lancar(data=hoje.isoformat())
+    lancar(data="2020-01-15")
+    assert cliente.get("/lancamentos").json() == [de_hoje]
+
+
+@pytest.mark.parametrize("mes", ["2026-13", "2026-00", "12/2026", "2026-1", "abc", "", "0000-01", "9999-12"])
+def test_mes_mal_formatado_e_recusado(cliente, entrar_como, ana, mes):
+    entrar_como(ana)
+    assert cliente.get("/lancamentos", params={"mes": mes}).status_code == 422
+
+
+def test_bruno_nao_ve_lancamento_da_ana(cliente, entrar_como, ana, bruno, lancar):
+    entrar_como(ana)
+    da_ana = lancar()
+    entrar_como(bruno)
+    do_bruno = lancar()
+    assert cliente.get("/lancamentos", params={"mes": "2026-12"}).json() == [do_bruno]
+    entrar_como(ana)
+    assert cliente.get("/lancamentos", params={"mes": "2026-12"}).json() == [da_ana]
