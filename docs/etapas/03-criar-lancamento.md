@@ -49,11 +49,7 @@ def criar_lancamento(entrada: LancamentoEntrada, sessao: Sessao, usuario: Usuari
 - A data precisa existir (30 de fevereiro é recusado).
 - A descrição é opcional, com até 200 caracteres.
 - A categoria precisa combinar com o tipo:
-  - Receita: Salário, Vale alimentação, Décimo Terceiro, Bonificação, Outros
-  - Despesa: Moradia, Reforma, Transporte, Gasolina, Manutenção da Moto, Manutenção do Carro, Internet, Água, Luz, Comida, Saúde, Lazer
+  - Receita: Salário, Vale Alimentação, Décimo Terceiro, Bonificação, Outros
+  - Despesa: Moradia, Reforma, Transporte, Gasolina, Manutenção da Moto, Manutenção do Carro, Internet, Água, Luz, Comida, Saúde, Lazer, Outros
 
 Para criar uma categoria, mude dois lugares no `lancamentos.py`: a lista `Categoria` e o `CATEGORIAS_POR_TIPO`.
-
-## Ainda não funciona no navegador
-
-As tabelas só existem no banco de teste. No banco principal elas serão criadas na Etapa 7, com o Alembic. Até lá, quem prova que funciona são os testes.

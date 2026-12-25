@@ -47,6 +47,8 @@ def test_descricao_e_opcional(cliente, entrar_como, ana):
     [
         {"tipo": "receita", "categoria": "Salário"},
         {"categoria": "Saúde"},
+        {"tipo": "receita", "categoria": "Outros"},
+        {"tipo": "despesa", "categoria": "Outros"},
         {"valor_centavos": 3_000_000_000},
         {"descricao": "x" * 200},
     ],
@@ -137,3 +139,68 @@ def test_bruno_nao_ve_lancamento_da_ana(cliente, entrar_como, ana, bruno, lancar
     assert cliente.get("/lancamentos", params={"mes": "2026-12"}).json() == [do_bruno]
     entrar_como(ana)
     assert cliente.get("/lancamentos", params={"mes": "2026-12"}).json() == [da_ana]
+
+
+NAO_ENCONTRADO = {"detail": "Lançamento não encontrado"}
+
+
+def test_autor_edita_o_proprio_lancamento(cliente, entrar_como, ana, lancar):
+    entrar_como(ana)
+    criado = lancar()
+    novo = {
+        "tipo": "receita",
+        "valor_centavos": 16000,
+        "data": "2026-12-11",
+        "categoria": "Salário",
+        "descricao": None,
+    }
+    resposta = cliente.put(f"/lancamentos/{criado['id']}", json=novo)
+    assert resposta.status_code == 200
+    assert resposta.json() == {**novo, "id": criado["id"]}
+    lista = cliente.get("/lancamentos", params={"mes": "2026-12"}).json()
+    assert lista == [{**novo, "id": criado["id"]}]
+
+
+@pytest.mark.parametrize("mudanca", [{"valor_centavos": 0}, {"categoria": "Salário"}])
+def test_editar_confere_os_dados_como_criar(cliente, entrar_como, ana, lancar, mudanca):
+    entrar_como(ana)
+    criado = lancar()
+    resposta = cliente.put(f"/lancamentos/{criado['id']}", json={**ALUGUEL, **mudanca})
+    assert resposta.status_code == 422
+    assert cliente.get("/lancamentos", params={"mes": "2026-12"}).json() == [criado]
+
+
+def test_autor_apaga_so_o_lancamento_pedido(cliente, entrar_como, ana, lancar):
+    entrar_como(ana)
+    fica = lancar()
+    sai = lancar()
+    resposta = cliente.delete(f"/lancamentos/{sai['id']}")
+    assert resposta.status_code == 204
+    assert resposta.content == b""
+    assert cliente.get("/lancamentos", params={"mes": "2026-12"}).json() == [fica]
+
+
+def test_bruno_nao_edita_nem_apaga_lancamento_da_ana(
+    cliente, entrar_como, ana, bruno, lancar
+):
+    entrar_como(ana)
+    da_ana = lancar()
+    entrar_como(bruno)
+    editar = cliente.put(
+        f"/lancamentos/{da_ana['id']}", json={**ALUGUEL, "valor_centavos": 1}
+    )
+    apagar = cliente.delete(f"/lancamentos/{da_ana['id']}")
+    assert (editar.status_code, editar.json()) == (404, NAO_ENCONTRADO)
+    assert (apagar.status_code, apagar.json()) == (404, NAO_ENCONTRADO)
+    entrar_como(ana)
+    assert cliente.get("/lancamentos", params={"mes": "2026-12"}).json() == [da_ana]
+
+
+# O segundo número é grande demais para a coluna id
+@pytest.mark.parametrize("id_inexistente", [999999, 10**12])
+def test_lancamento_inexistente_da_404(cliente, entrar_como, ana, id_inexistente):
+    entrar_como(ana)
+    editar = cliente.put(f"/lancamentos/{id_inexistente}", json=ALUGUEL)
+    apagar = cliente.delete(f"/lancamentos/{id_inexistente}")
+    assert (editar.status_code, editar.json()) == (404, NAO_ENCONTRADO)
+    assert (apagar.status_code, apagar.json()) == (404, NAO_ENCONTRADO)

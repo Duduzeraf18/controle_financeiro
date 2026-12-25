@@ -2,16 +2,18 @@ import datetime
 from enum import StrEnum
 from typing import Annotated, Self
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, String, select
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, String, func, select
+from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from banco import Base, Sessao
-from usuarios import UsuarioAtual
+from usuarios import Usuario, UsuarioAtual
 
 # O maior número que cabe na coluna valor_centavos
 MAIOR_VALOR = 2**63 - 1
+# O maior número que cabe na coluna id
+MAIOR_ID = 2**31 - 1
 
 
 class Tipo(StrEnum):
@@ -22,10 +24,9 @@ class Tipo(StrEnum):
 class Categoria(StrEnum):
     # Receita
     SALARIO = "Salário"
-    VALE_ALIMENTACAO = "Vale alimentação"
+    VALE_ALIMENTACAO = "Vale Alimentação"
     DECIMO_TERCEIRO = "Décimo Terceiro"
     BONIFICACAO = "Bonificação"
-    OUTROS = "Outros"
     # Despesa
     MORADIA = "Moradia"
     REFORMA = "Reforma"
@@ -39,6 +40,8 @@ class Categoria(StrEnum):
     COMIDA = "Comida"
     SAUDE = "Saúde"
     LAZER = "Lazer"
+    # Receita e despesa
+    OUTROS = "Outros"
 
 
 # Quais categorias valem para cada tipo
@@ -63,6 +66,7 @@ CATEGORIAS_POR_TIPO = {
         Categoria.COMIDA,
         Categoria.SAUDE,
         Categoria.LAZER,
+        Categoria.OUTROS,
     ],
 }
 
@@ -113,6 +117,13 @@ class LancamentoSaida(BaseModel):
     descricao: str | None
 
 
+class SaldoDoMes(BaseModel):
+    mes: str
+    receitas_centavos: int
+    despesas_centavos: int
+    saldo_centavos: int
+
+
 # Mês no formato AAAA-MM, de 1000 a 2999. Fora disso, erro 422
 MesParam = Annotated[
     str | None,
@@ -131,6 +142,19 @@ def intervalo_do_mes(mes: str) -> tuple[datetime.date, datetime.date]:
     if inicio.month == 12:
         return inicio, datetime.date(inicio.year + 1, 1, 1)
     return inicio, datetime.date(inicio.year, inicio.month + 1, 1)
+
+
+# Responde igual se não existe ou se é de outra pessoa,
+# para ninguém descobrir que o lançamento do outro existe
+def buscar_do_usuario(
+    sessao: Session, lancamento_id: int, usuario: Usuario
+) -> Lancamento:
+    lancamento = None
+    if lancamento_id <= MAIOR_ID:
+        lancamento = sessao.get(Lancamento, lancamento_id)
+    if lancamento is None or lancamento.usuario_id != usuario.id:
+        raise HTTPException(status_code=404, detail="Lançamento não encontrado")
+    return lancamento
 
 
 router = APIRouter()
@@ -158,3 +182,52 @@ def listar_lancamentos(
         .order_by(Lancamento.data.desc(), Lancamento.id.desc())
     )
     return list(sessao.scalars(busca))
+
+
+@router.put("/lancamentos/{lancamento_id}", response_model=LancamentoSaida)
+def editar_lancamento(
+    lancamento_id: int,
+    entrada: LancamentoEntrada,
+    sessao: Sessao,
+    usuario: UsuarioAtual,
+) -> Lancamento:
+    lancamento = buscar_do_usuario(sessao, lancamento_id, usuario)
+    # Troca cada campo pelo valor novo
+    for campo, valor in entrada.model_dump().items():
+        setattr(lancamento, campo, valor)
+    sessao.commit()
+    return lancamento
+
+
+@router.delete("/lancamentos/{lancamento_id}", status_code=204)
+def apagar_lancamento(
+    lancamento_id: int, sessao: Sessao, usuario: UsuarioAtual
+) -> None:
+    lancamento = buscar_do_usuario(sessao, lancamento_id, usuario)
+    sessao.delete(lancamento)
+    sessao.commit()
+
+
+@router.get("/saldo")
+def saldo_do_mes(
+    sessao: Sessao, usuario: UsuarioAtual, mes: MesParam = None
+) -> SaldoDoMes:
+    mes = resolver_mes(mes)
+    inicio, fim = intervalo_do_mes(mes)
+    # O banco soma os valores de cada tipo
+    busca = (
+        select(Lancamento.tipo, func.sum(Lancamento.valor_centavos))
+        .where(Lancamento.usuario_id == usuario.id)
+        .where(Lancamento.data >= inicio, Lancamento.data < fim)
+        .group_by(Lancamento.tipo)
+    )
+    somas = {tipo: int(soma) for tipo, soma in sessao.execute(busca)}
+    # Tipo sem nenhum lançamento não aparece na soma: vale 0
+    receitas = somas.get(Tipo.RECEITA, 0)
+    despesas = somas.get(Tipo.DESPESA, 0)
+    return SaldoDoMes(
+        mes=mes,
+        receitas_centavos=receitas,
+        despesas_centavos=despesas,
+        saldo_centavos=receitas - despesas,
+    )

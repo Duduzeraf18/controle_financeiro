@@ -15,7 +15,7 @@
 - Comandos Python sempre a partir de `api/`, com o Python do venv: `.venv/Scripts/python -m ...`. Comandos `docker compose` a partir da raiz do repositório.
 - Nomes do domínio em português (rotas, campos, funções, testes), como no `/saude` atual. Termos técnicos do SQLAlchemy ficam em inglês (`engine`, `SessionLocal`, `Base`).
 - Tipos aceitos, exatamente assim: `receita`, `despesa`.
-- Categorias aceitas, exatamente assim. Receita: `Salário`, `Vale alimentação`, `Décimo Terceiro`, `Bonificação`, `Outros`. Despesa: `Moradia`, `Reforma`, `Transporte`, `Gasolina`, `Manutenção da Moto`, `Manutenção do Carro`, `Internet`, `Água`, `Luz`, `Comida`, `Saúde`, `Lazer`. Categoria do outro tipo responde `422`.
+- Categorias aceitas, exatamente assim. Receita: `Salário`, `Vale Alimentação`, `Décimo Terceiro`, `Bonificação`, `Outros`. Despesa: `Moradia`, `Reforma`, `Transporte`, `Gasolina`, `Manutenção da Moto`, `Manutenção do Carro`, `Internet`, `Água`, `Luz`, `Comida`, `Saúde`, `Lazer`, `Outros`. Categoria do outro tipo responde `422`.
 - O valor anda em centavos: campo `valor_centavos`, inteiro maior que zero, coluna `BigInteger`.
 - O mês vem no formato `AAAA-MM`. Sem mês, vale o mês corrente pela data do servidor.
 - Lançamento de outra pessoa ou inexistente: `404` com `{"detail": "Lançamento não encontrado"}`.
